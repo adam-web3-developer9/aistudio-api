@@ -36,6 +36,12 @@ type asrJobError struct {
 	ProviderTerminal bool   `json:"providerTerminal,omitempty"`
 }
 
+type asrTimedWord struct {
+	Text    string `json:"text"`
+	StartMs int64  `json:"startMs"`
+	EndMs   int64  `json:"endMs"`
+}
+
 type asrJob struct {
 	ID       string `json:"id,omitempty"`
 	Model    string `json:"model,omitempty"`
@@ -62,9 +68,11 @@ type asrJob struct {
 	} `json:"upload,omitempty"`
 	Result *struct {
 		Transcripts []struct {
-			ID         string `json:"id"`
-			Text       string `json:"text"`
-			DurationMs int64  `json:"durationMs,omitempty"`
+			ID         string         `json:"id"`
+			Text       string         `json:"text"`
+			DurationMs int64          `json:"durationMs,omitempty"`
+			Aligned    bool           `json:"aligned,omitempty"`
+			Words      []asrTimedWord `json:"words,omitempty"`
 		} `json:"transcripts"`
 	} `json:"result,omitempty"`
 	Error *asrJobError `json:"error,omitempty"`

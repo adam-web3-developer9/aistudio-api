@@ -59,7 +59,7 @@ func TestStudioASRDurableDirectTask(t *testing.T) {
 				return
 			}
 			if confirmed.Load() {
-				_, _ = fmt.Fprint(w, `{"id":"private-origin","status":"succeeded","stage":"succeeded","billing":{"unit":"second","requestedSeconds":3},"result":{"transcripts":[{"id":"shot-1","text":"你好"},{"id":"shot-2","text":"再见"}]}}`)
+				_, _ = fmt.Fprint(w, `{"id":"private-origin","status":"succeeded","stage":"succeeded","billing":{"unit":"second","requestedSeconds":3},"result":{"transcripts":[{"id":"shot-1","text":"你好","aligned":true,"words":[{"text":"你","startMs":100,"endMs":240},{"text":"好","startMs":240,"endMs":420}]},{"id":"shot-2","text":"再见"}]}}`)
 				return
 			}
 			_, _ = fmt.Fprint(w, `{"id":"private-origin","status":"running","stage":"awaiting_upload","billing":{"unit":"second","requestedSeconds":3},"upload":{"token":"scoped-upload-key","files":[{"id":"shot-1","url":"https://worker.example/upload/1"},{"id":"shot-2","url":"https://worker.example/upload/2"}]}}`)
@@ -94,6 +94,8 @@ func TestStudioASRDurableDirectTask(t *testing.T) {
 	RelayStudioASRInputs(c)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	assert.Contains(t, response.Body.String(), "你好")
+	assert.Contains(t, response.Body.String(), `"aligned":true`)
+	assert.Contains(t, response.Body.String(), `"startMs":100`)
 	assert.NotContains(t, response.Body.String(), "scoped-upload-key")
 	var wallet model.User
 	require.NoError(t, db.First(&wallet, 801).Error)
