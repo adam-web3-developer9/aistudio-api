@@ -40,6 +40,7 @@ var (
 
 type studioStorageCreateRequest struct {
 	Model         string `json:"model,omitempty"`
+	Region        string `json:"region,omitempty"`
 	Purpose       string `json:"purpose"`
 	RetentionDays int    `json:"retentionDays"`
 	SHA256        string `json:"sha256"`
@@ -53,6 +54,7 @@ type studioStorageCreateRequest struct {
 
 type studioStorageRenewRequest struct {
 	Model         string `json:"model,omitempty"`
+	Region        string `json:"region,omitempty"`
 	ObjectKey     string `json:"objectKey"`
 	RetentionDays int    `json:"retentionDays,omitempty"`
 }
@@ -67,6 +69,7 @@ type studioStorageUploadEnvelope struct {
 	ID               string                      `json:"id"`
 	Status           string                      `json:"status"`
 	Reused           bool                        `json:"reused,omitempty"`
+	Region           string                      `json:"region,omitempty"`
 	Mode             string                      `json:"mode,omitempty"`
 	Purpose          string                      `json:"purpose,omitempty"`
 	RetentionDays    int                         `json:"retentionDays,omitempty"`
@@ -100,6 +103,23 @@ func validateStudioStorageRetention(days int) (int, error) {
 	default:
 		return 0, fmt.Errorf("retentionDays must be 7, 15, or 30")
 	}
+}
+
+func normalizeStudioStorageRegion(raw string, allowEmpty bool) (string, error) {
+	v := strings.ToLower(strings.TrimSpace(raw))
+	if v == "" {
+		if allowEmpty {
+			return "", nil
+		}
+		return "cn", nil
+	}
+	if v == "cn" || v == "china" || strings.HasPrefix(v, "cn-") {
+		return "cn", nil
+	}
+	if v == "ap" || v == "overseas" || v == "asia-pacific" || strings.HasPrefix(v, "ap-") {
+		return "ap", nil
+	}
+	return "", fmt.Errorf("region must be cn or ap")
 }
 
 func studioStorageHTTPClient(proxyRaw string) (*http.Client, error) {
@@ -162,7 +182,7 @@ func parseStudioStorageUpstreamError(body []byte) (code, message string, termina
 	return "", "", false
 }
 
-func computeStudioStorageQuota(purpose string, retentionDays int, size int64) (int, float64, float64, error) {
+func computeStudioStorageQuota(purpose string, retentionDays int, region string, size int64) (int, float64, float64, error) {
 	expression, configured := billing_setting.GetBillingExpr(constant.StudioStorageModel)
 	if !configured {
 		return 0, 0, 0, fmt.Errorf("studio storage billing configuration is missing")
@@ -171,12 +191,16 @@ func computeStudioStorageQuota(purpose string, retentionDays int, size int64) (i
 	if billBytes < studioStorageMinBillBytes {
 		billBytes = studioStorageMinBillBytes
 	}
+	if region == "" {
+		region = "cn"
+	}
 	gb := float64(billBytes) / float64(int64(1)<<30)
 	cost, _, err := billingexpr.RunExprWithRequest(expression, billingexpr.TokenParams{}, billingexpr.RequestInput{
 		Usage: map[string]any{
 			"gb":             gb,
 			"purpose":        purpose,
 			"retention_days": strconv.Itoa(retentionDays),
+			"region":         region,
 		},
 	})
 	if err != nil {
@@ -265,6 +289,11 @@ func RelayStudioStorageCreate(c *gin.Context) {
 		videoProxyError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
 	}
+	region, err := normalizeStudioStorageRegion(input.Region, false)
+	if err != nil {
+		videoProxyError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+		return
+	}
 	input.SHA256 = strings.ToLower(strings.TrimSpace(input.SHA256))
 	if !studioStorageSha256Re.MatchString(input.SHA256) || input.Size < 1 || input.Size > studioStorageMaxBytes {
 		videoProxyError(c, http.StatusBadRequest, "invalid_request_error", "Valid sha256 and positive size are required")
@@ -293,6 +322,7 @@ func RelayStudioStorageCreate(c *gin.Context) {
 		constant.StudioStorageUpstreamPrefix+"/objects/lookup",
 		map[string]any{
 			"ownerKey":      ownerKey,
+			"region":        region,
 			"purpose":       input.Purpose,
 			"retentionDays": retentionDays,
 			"sha256":        input.SHA256,
@@ -313,7 +343,7 @@ func RelayStudioStorageCreate(c *gin.Context) {
 	}
 
 	// 2. Compute quota & reserve atomically in wallet.
-	quota, costUSD, gb, err := computeStudioStorageQuota(input.Purpose, retentionDays, input.Size)
+	quota, costUSD, gb, err := computeStudioStorageQuota(input.Purpose, retentionDays, region, input.Size)
 	if err != nil {
 		videoProxyError(c, http.StatusInternalServerError, "server_error", "Invalid Studio storage billing configuration")
 		return
@@ -325,13 +355,14 @@ func RelayStudioStorageCreate(c *gin.Context) {
 			videoProxyError(c, http.StatusBadRequest, "invalid_request_error", "Idempotency-Key must contain 1 to 128 characters without surrounding whitespace")
 			return
 		}
-		sum := sha256.Sum256([]byte(fmt.Sprintf("upload:%d:%d:%s", info.UserId, info.TokenId, idempotencyKey)))
+		sum := sha256.Sum256([]byte(fmt.Sprintf("upload:%d:%d:%s:%s", info.UserId, info.TokenId, region, idempotencyKey)))
 		requestKey = fmt.Sprintf("streq_%x", sum[:24])
 	}
 
 	upstreamPayload := map[string]any{
 		"requestKey":    requestKey,
 		"ownerKey":      ownerKey,
+		"region":        region,
 		"purpose":       input.Purpose,
 		"retentionDays": retentionDays,
 		"sha256":        input.SHA256,
@@ -359,6 +390,7 @@ func RelayStudioStorageCreate(c *gin.Context) {
 		ChannelId:     info.ChannelId,
 		Group:         info.UsingGroup,
 		Operation:     "upload",
+		StorageRegion: region,
 		Purpose:       input.Purpose,
 		RetentionDays: retentionDays,
 		SHA256:        input.SHA256,
@@ -390,6 +422,7 @@ func RelayStudioStorageCreate(c *gin.Context) {
 		other := model.NewLogOther()
 		other.MergePublic(map[string]any{
 			"storage_id":     rec.PublicID,
+			"region":         region,
 			"purpose":        input.Purpose,
 			"retention_days": retentionDays,
 			"size_bytes":     input.Size,
@@ -406,8 +439,8 @@ func RelayStudioStorageCreate(c *gin.Context) {
 			TokenId:   rec.TokenId,
 			Group:     rec.Group,
 			Content: []*common.Message{common.NewMessage(
-				"Studio storage {{purpose}} {{days}}d ({{bytes}} bytes)",
-				map[string]any{"purpose": input.Purpose, "days": retentionDays, "bytes": input.Size},
+				"Studio storage {{region}} {{purpose}} {{days}}d ({{bytes}} bytes)",
+				map[string]any{"region": region, "purpose": input.Purpose, "days": retentionDays, "bytes": input.Size},
 			)},
 			Other: other,
 		})
@@ -750,8 +783,17 @@ func RelayStudioStorageRenew(c *gin.Context) {
 			return
 		}
 	}
+	requestedRegion, err := normalizeStudioStorageRegion(input.Region, true)
+	if err != nil {
+		videoProxyError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+		return
+	}
 
 	ownerKey := studioStorageOwnerKey(info.UserId)
+	inspectBodyReq := map[string]any{"ownerKey": ownerKey, "objectKey": input.ObjectKey}
+	if requestedRegion != "" {
+		inspectBodyReq["region"] = requestedRegion
+	}
 	// Inspect on Studio before debiting so missing/unowned objects fail free.
 	inspectStatus, inspectBody, err := studioStorageUpstreamCall(
 		c.Request.Context(),
@@ -760,7 +802,7 @@ func RelayStudioStorageRenew(c *gin.Context) {
 		info.ChannelSetting.Proxy,
 		http.MethodPost,
 		constant.StudioStorageUpstreamPrefix+"/objects/inspect",
-		map[string]any{"ownerKey": ownerKey, "objectKey": input.ObjectKey},
+		inspectBodyReq,
 	)
 	if err != nil {
 		videoProxyError(c, http.StatusBadGateway, "upstream_error", "Failed to inspect storage object on Studio")
@@ -775,6 +817,7 @@ func RelayStudioStorageRenew(c *gin.Context) {
 		return
 	}
 	var inspected struct {
+		Region        string `json:"region"`
 		ObjectKey     string `json:"objectKey"`
 		URL           string `json:"url"`
 		Size          int64  `json:"size"`
@@ -784,12 +827,19 @@ func RelayStudioStorageRenew(c *gin.Context) {
 		videoProxyError(c, http.StatusBadGateway, "upstream_error", "Invalid Studio storage inspect response")
 		return
 	}
+	effectiveRegion := inspected.Region
+	if effectiveRegion == "" {
+		effectiveRegion = requestedRegion
+	}
+	if effectiveRegion == "" {
+		effectiveRegion = "cn"
+	}
 	effectiveDays := inspected.RetentionDays
 	if effectiveDays != 7 && effectiveDays != 15 && effectiveDays != 30 {
 		effectiveDays = 7
 	}
 
-	quota, costUSD, gb, err := computeStudioStorageQuota("renew", effectiveDays, inspected.Size)
+	quota, costUSD, gb, err := computeStudioStorageQuota("renew", effectiveDays, effectiveRegion, inspected.Size)
 	if err != nil {
 		videoProxyError(c, http.StatusInternalServerError, "server_error", "Invalid Studio storage billing configuration")
 		return
@@ -801,13 +851,14 @@ func RelayStudioStorageRenew(c *gin.Context) {
 			videoProxyError(c, http.StatusBadRequest, "invalid_request_error", "Idempotency-Key must contain 1 to 128 characters without surrounding whitespace")
 			return
 		}
-		sum := sha256.Sum256([]byte(fmt.Sprintf("renew:%d:%d:%s", info.UserId, info.TokenId, idempotencyKey)))
+		sum := sha256.Sum256([]byte(fmt.Sprintf("renew:%d:%d:%s:%s", info.UserId, info.TokenId, effectiveRegion, idempotencyKey)))
 		requestKey = fmt.Sprintf("strenew_%x", sum[:24])
 	}
 
 	renewPayload := map[string]any{
 		"requestKey":    requestKey,
 		"ownerKey":      ownerKey,
+		"region":        effectiveRegion,
 		"objectKey":     inspected.ObjectKey,
 		"retentionDays": effectiveDays,
 	}
@@ -822,6 +873,7 @@ func RelayStudioStorageRenew(c *gin.Context) {
 		ChannelId:     info.ChannelId,
 		Group:         info.UsingGroup,
 		Operation:     "renew",
+		StorageRegion: effectiveRegion,
 		Purpose:       "renew",
 		RetentionDays: effectiveDays,
 		Size:          inspected.Size,
@@ -903,6 +955,7 @@ func RelayStudioStorageRenew(c *gin.Context) {
 		return
 	}
 	var renewed struct {
+		Region        string `json:"region"`
 		ObjectKey     string `json:"objectKey"`
 		URL           string `json:"url"`
 		Size          int64  `json:"size"`
@@ -913,9 +966,13 @@ func RelayStudioStorageRenew(c *gin.Context) {
 		videoProxyError(c, http.StatusBadGateway, "upstream_error", "Invalid Studio storage renewal response")
 		return
 	}
+	if renewed.Region == "" {
+		renewed.Region = effectiveRegion
+	}
 	_ = model.UpdateStudioStorageRemote(rec.RequestKey, "", renewed.ObjectKey, renewed.URL, parseRFC3339Unix(renewed.ExpireAt), model.StudioStorageStatusActive)
 	writeStudioStorageJSON(c, http.StatusOK, map[string]any{
 		"id":            rec.PublicID,
+		"region":        renewed.Region,
 		"objectKey":     renewed.ObjectKey,
 		"url":           renewed.URL,
 		"size":          renewed.Size,

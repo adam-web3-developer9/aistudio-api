@@ -109,9 +109,9 @@ func TestStudioStorageBillingSchemaAndFlow(t *testing.T) {
 	assert.Less(t, wallet.Quota, 2_000_000-billedFirst)
 	quotaAfterRenew := wallet.Quota
 
-	// 5. Abort pending upload refunds wallet exactly once!
+	// 5. Abort pending upload in ap region refunds wallet exactly once!
 	activeObject.Store(false)
-	abortCreateBody := fmt.Sprintf(`{"purpose":"share","retentionDays":30,"sha256":%q,"size":1048576,"mime":"video/mp4","filename":"b.mp4"}`, strings.Repeat("b", 64))
+	abortCreateBody := fmt.Sprintf(`{"region":"ap","purpose":"share","retentionDays":30,"sha256":%q,"size":1048576,"mime":"video/mp4","filename":"b.mp4"}`, strings.Repeat("b", 64))
 	c, resp = h3ControllerContext(abortCreateBody, server.URL, "upload-abort-1")
 	RelayStudioStorageCreate(c)
 	require.Equal(t, http.StatusCreated, resp.Code, resp.Body.String())

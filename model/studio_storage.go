@@ -34,6 +34,7 @@ type StudioStorageRecord struct {
 	ChannelId      int    `json:"-"`
 	Group          string `gorm:"type:varchar(64)" json:"-"`
 	Operation      string `gorm:"type:varchar(32)" json:"operation"`
+	StorageRegion  string `gorm:"type:varchar(16);default:'cn'" json:"region,omitempty"`
 	Purpose        string `gorm:"type:varchar(32)" json:"purpose"`
 	RetentionDays  int    `json:"retentionDays"`
 	SHA256         string `gorm:"type:varchar(64)" json:"sha256,omitempty"`

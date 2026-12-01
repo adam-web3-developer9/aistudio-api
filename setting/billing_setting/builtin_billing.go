@@ -25,6 +25,7 @@ func StudioTaskUsageSchema(model string) map[string]jsplugin.UsageFieldSchema {
 			"gb":             {Type: "number", Unit: "gb", Description: jsplugin.LocalizedText{"en": "Billable file size (GB)", "zh": "计费文件体积（GB）"}},
 			"purpose":        {Type: "string", Enum: []string{"reference", "share", "renew"}, Description: jsplugin.LocalizedText{"en": "Storage purpose", "zh": "存储用途"}},
 			"retention_days": {Type: "string", Enum: []string{"7", "15", "30"}, Description: jsplugin.LocalizedText{"en": "Retention period (days)", "zh": "保留天数"}},
+			"region":         {Type: "string", Enum: []string{"cn", "ap"}, Description: jsplugin.LocalizedText{"en": "Storage region (cn / ap)", "zh": "存储地区（cn 中国 / ap 亚太）"}},
 		}
 	default:
 		return nil
