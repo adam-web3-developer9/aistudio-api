@@ -20,6 +20,7 @@ const (
 	EndpointTypeEmbeddings                         = types.EndpointTypeEmbeddings
 	EndpointTypeOpenAIVideo                        = types.EndpointTypeOpenAIVideo
 	EndpointTypeStudioASR             EndpointType = "studio-transcription-jobs"
+	EndpointTypeStudioStorage         EndpointType = "studio-storage"
 )
 
 // Model names the distributor assigns to /v1/tools/search and /v1/tools/fetch,

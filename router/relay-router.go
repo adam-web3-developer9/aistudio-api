@@ -78,6 +78,10 @@ func SetRelayRouter(router *gin.Engine) {
 		relayV1Router.GET("/responses", controller.ResponsesWebSocket)
 		relayV1Router.GET(constant.StudioASRRoute+"/:task_id", controller.RelayStudioASRFetch)
 		relayV1Router.POST(constant.StudioASRRoute+"/:task_id/inputs", controller.RelayStudioASRInputs)
+		relayV1Router.GET(constant.StudioStorageUploadsRoute+"/:upload_id", controller.RelayStudioStorageGet)
+		relayV1Router.POST(constant.StudioStorageUploadsRoute+"/:upload_id/parts", controller.RelayStudioStorageParts)
+		relayV1Router.POST(constant.StudioStorageUploadsRoute+"/:upload_id/complete", controller.RelayStudioStorageComplete)
+		relayV1Router.POST(constant.StudioStorageUploadsRoute+"/:upload_id/abort", controller.RelayStudioStorageAbort)
 	}
 	relayV1Router.Use(middleware.ModelRequestRateLimit())
 	{
@@ -140,6 +144,9 @@ func SetRelayRouter(router *gin.Engine) {
 
 		// audio related routes
 		httpRouter.POST(constant.StudioASRRoute, controller.RelayStudioASR)
+		// studio managed storage routes
+		httpRouter.POST(constant.StudioStorageUploadsRoute, controller.RelayStudioStorageCreate)
+		httpRouter.POST(constant.StudioStorageRenewRoute, controller.RelayStudioStorageRenew)
 		httpRouter.POST("/audio/transcriptions", func(c *gin.Context) {
 			controller.Relay(c, types.RelayFormatOpenAIAudio)
 		})

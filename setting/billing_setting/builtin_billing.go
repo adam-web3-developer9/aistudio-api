@@ -20,6 +20,12 @@ func StudioTaskUsageSchema(model string) map[string]jsplugin.UsageFieldSchema {
 		return map[string]jsplugin.UsageFieldSchema{
 			"seconds": {Type: "number", Unit: "second", Description: jsplugin.LocalizedText{"en": "Audio duration", "zh": "音频时长"}},
 		}
+	case constant.StudioStorageModel:
+		return map[string]jsplugin.UsageFieldSchema{
+			"gb":             {Type: "number", Unit: "gb", Description: jsplugin.LocalizedText{"en": "Billable file size (GB)", "zh": "计费文件体积（GB）"}},
+			"purpose":        {Type: "string", Enum: []string{"reference", "share", "renew"}, Description: jsplugin.LocalizedText{"en": "Storage purpose", "zh": "存储用途"}},
+			"retention_days": {Type: "string", Enum: []string{"7", "15", "30"}, Description: jsplugin.LocalizedText{"en": "Retention period (days)", "zh": "保留天数"}},
+		}
 	default:
 		return nil
 	}
@@ -36,7 +42,8 @@ const deepSeekFlashExpr = deepSeekPeak + ` ? tier("peak", p * 0.3 + cr * 0.006 +
 // defaults here instead of splitting them across the legacy ratio tables.
 var builtinBillingExpr = map[string]string{
 	// H3 task facts use USD per requested video second, not token units.
-	"h3": constant.H3BillingExpr,
+	"h3":                        constant.H3BillingExpr,
+	constant.StudioStorageModel: constant.StudioStorageBillingExpr,
 	// https://developers.openai.com/api/docs/pricing (Standard, 2026-09-09).
 	// The Images API reports image output in output_tokens, normalized to c.
 	"gpt-image-2":            `tier("standard", p * 5 + cr * 1.25 + img * 8 + img_cr * 2 + c * 30)`,

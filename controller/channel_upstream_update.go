@@ -367,7 +367,7 @@ func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
 	if channel.Type == constant.ChannelTypeH3Studio {
 		models := make([]string, 0, 2)
 		for _, name := range channel.GetModels() {
-			if name == "h3" || name == constant.StudioASRModel {
+			if name == "h3" || name == constant.StudioASRModel || name == constant.StudioStorageModel {
 				models = append(models, name)
 			}
 		}

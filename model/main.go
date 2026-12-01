@@ -357,6 +357,7 @@ func migrateDB() error {
 		&QuotaData{},
 		&Task{},
 		&H3TaskReservation{},
+		&StudioStorageRecord{},
 		&TaskPlugin{},
 		&Model{},
 		&Vendor{},

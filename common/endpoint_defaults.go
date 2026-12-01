@@ -29,6 +29,7 @@ var defaultEndpointInfoMap = map[constant.EndpointType]EndpointInfo{
 	constant.EndpointTypeImageGeneration:       {Path: "/v1/images/generations", Method: "POST"},
 	constant.EndpointTypeEmbeddings:            {Path: "/v1/embeddings", Method: "POST"},
 	constant.EndpointTypeStudioASR:             {Path: "/v1" + constant.StudioASRRoute, Method: "POST"},
+	constant.EndpointTypeStudioStorage:         {Path: "/v1" + constant.StudioStorageUploadsRoute, Method: "POST"},
 }
 
 // GetDefaultEndpointInfo 返回指定端点类型的默认信息以及是否存在

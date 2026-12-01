@@ -134,7 +134,8 @@ func Distribute() func(c *gin.Context) {
 			path := c.Request.URL.Path
 			video := modelRequest.Model == "h3" && (path == "/v1/videos" || path == "/v1/video/generations")
 			asr := modelRequest.Model == constant.StudioASRModel && path == "/v1"+constant.StudioASRRoute
-			if c.Request.Method != http.MethodPost || (!video && !asr) {
+			storage := modelRequest.Model == constant.StudioStorageModel && (path == "/v1"+constant.StudioStorageUploadsRoute || path == "/v1"+constant.StudioStorageRenewRoute)
+			if c.Request.Method != http.MethodPost || (!video && !asr && !storage) {
 				abortWithOpenAiMessage(c, http.StatusBadRequest, "Studio channel model does not support this endpoint")
 				return
 			}
@@ -482,6 +483,8 @@ func getModelRequest(c *gin.Context) (*ModelRequest, bool, error) {
 		modelRequest.Model = constant.DeepSeekSearchModel
 	} else if strings.HasPrefix(c.Request.URL.Path, "/v1/tools/fetch") {
 		modelRequest.Model = constant.DeepSeekFetchModel
+	} else if c.Request.URL.Path == "/v1"+constant.StudioStorageUploadsRoute || c.Request.URL.Path == "/v1"+constant.StudioStorageRenewRoute {
+		modelRequest.Model = constant.StudioStorageModel
 	}
 	if strings.HasPrefix(c.Request.URL.Path, "/v1/images/generations") {
 		modelRequest.Model = common.GetStringIfEmpty(modelRequest.Model, "dall-e")

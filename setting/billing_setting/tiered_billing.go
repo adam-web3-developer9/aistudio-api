@@ -51,7 +51,7 @@ func init() {
 // ---------------------------------------------------------------------------
 
 func GetBillingMode(model string) string {
-	if model == "h3" || model == constant.StudioASRModel {
+	if model == "h3" || model == constant.StudioASRModel || model == constant.StudioStorageModel {
 		return BillingModeTieredExpr
 	}
 	if mode, ok := billingSetting.BillingMode[model]; ok {

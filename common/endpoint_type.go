@@ -41,6 +41,9 @@ func GetEndpointTypesByChannelType(channelType int, modelName string) []constant
 		if modelName == constant.StudioASRModel {
 			return []constant.EndpointType{constant.EndpointTypeStudioASR}
 		}
+		if modelName == constant.StudioStorageModel {
+			return []constant.EndpointType{constant.EndpointTypeStudioStorage}
+		}
 		endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAIVideo}
 	case constant.ChannelTypeSora:
 		endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAIVideo}
